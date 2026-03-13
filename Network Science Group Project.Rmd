@@ -1,0 +1,189 @@
+---
+title: "Network Science movie"
+output: html_document
+date: "2026-03-04"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r}
+library(readr)
+library(tidyverse)
+library(dplyr)
+vertex_actor <- read_csv("~/Documents/Network Science Pages/movienetwork/vertex-actor.csv")
+head(vertex_actor)
+
+
+vertex_crew <- read_csv("~/Documents/Network Science Pages/movienetwork/vertex-crew.csv")
+head(vertex_crew)
+
+
+edge_cast <- read_csv("~/Documents/Network Science Pages/movienetwork/edge-cast.csv")
+head(edge_cast)
+
+
+
+
+
+
+edge_credit <- read_csv("~/Documents/Network Science Pages/movienetwork/edge-credit.csv")
+head(edge_credit)
+```
+
+
+```{r}
+vertex_movies <- read_csv("~/Documents/Network Science Pages/movienetwork/vertex-movies.csv")
+
+
+```
+
+
+```{r}
+library(dplyr)
+library(tidyr)
+
+genre_table <- vertex_movies %>%
+  filter(!is.na(Genre)) %>%                  # remove NA
+  separate_rows(Genre, sep = ",") %>%        # split multi-genres
+  mutate(Genre = trimws(Genre)) %>%          # remove extra spaces
+  count(Genre, sort = TRUE)
+
+genre_table
+
+```
+Do a movie on Romance ... 
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r}
+edge_cast2<- edge_cast %>% 
+  mutate("ID" = Target, 
+         "Movie" = Source) %>%
+  select(-Target)
+
+edge_cast2
+
+vertex_actor2 <- vertex_actor %>% 
+  mutate("ID" = Id, 
+         "Name" = Label) %>% 
+  select(-Id)
+```
+
+
+```{r}
+##Combining actors and their movies 
+Combined_dataset <- left_join(vertex_actor2, edge_cast2, by = "ID") %>% 
+  select(ID, Name, Gender, Movie, Role, Year)
+
+Combined_Dataset2 <- Combined_dataset %>% 
+  arrange(Year) %>% 
+  filter(Year > 1918)
+
+Combined_Dataset2
+```
+```{r}
+##Adding movies Dataset
+
+vertex_movies <- read_csv("~/Documents/Network Science Pages/movienetwork/vertex-movies.csv")
+
+clean_movies <- vertex_movies %>% 
+  filter(str_detect(Genre, "Romance")) %>% 
+  filter(Year > 1918) %>% 
+  mutate("Movie" = Id)
+
+clean_movies
+
+```
+```{r}
+##Combining actor, movie and genre: 
+
+Combined_dataset3 <- left_join(clean_movies, Combined_Dataset2, by = "Movie")
+
+
+Final_dataset <- Combined_dataset3 %>%
+  mutate("movie_name" = Label, 
+         "movie_Id" = Movie, 
+         "actor_name" = Name)%>% 
+  filter(Gender > 0) %>%
+  select(ID, actor_name, Gender, movie_name, movie_Id, Role, Genre, Year.x)
+
+  
+Final_dataset2<- Final_dataset %>%
+  group_by(actor_name, Gender) %>%
+  mutate(total_movies = n()) %>%
+  filter(total_movies > 10) %>%
+  arrange(desc(total_movies)) %>%
+ungroup()
+
+Final_dataset2
+
+
+```
+```{r}
+# ##Enterring the data into Gephi
+# Gephi_Dataset<- Final_dataset2 %>% 
+#   mutate("Source" = movie_Id, 
+#          "Target" = ID, 
+#          "Label" = actor_name) %>% 
+#   select(Source, Target, Label, Gender, Role, Year)
+# 
+# Gephi_Dataset
+```
+
+```{r}
+# # Given a CSV file of the form: Source, Target, Role, Year
+# edge_raw <- readr::read_csv('/Users/abeverid/Downloads/my-edge-cast.csv')
+
+```
+
+
+```{r}
+# first_result <- inner_join(edge_raw, edge_raw, by = "Source", relationship =
+#   "many-to-many") %>%
+#   filter(Target.x != Target.y) %>%
+#   select(Source = Target.x, Target = Target.y, Movie = Source)
+# 
+# second_result <- first_result %>%
+#   group_by(Source, Target) %>%
+#   summarize(Weight = n()) %>%
+#   mutate(Type = "Undirected")
+```
+
+
+```{r}
+# actor_edges <- Final_dataset %>%
+#   group_by(movie_Id) %>%                      # group by movie
+#   summarise(pairs = list(t(combn(actor_name, 2)))) %>%  # all actor pairs
+#   unnest_wider(pairs, names_sep = "_") %>%
+#   rename(Source = pairs_1, Target = pairs_2) %>%
+#   select(Source, Target)
+```
+
+
+
+```{r}
+# library(tidyverse)
+# 
+# actor_edges <- Final_dataset %>%
+#    group_by(movie_Id) %>%
+#    filter(n() > 1) %>%                # keep only movies with 2+ actors
+#    summarise(pairs = list(t(combn(actor_name, 2)))) %>%
+#    unnest_wider(pairs, names_sep = "_") %>%
+#    rename(Source = pairs_1, Target = pairs_2) %>%
+#    select(Source, Target) %>%
+#    distinct()
+# 
+# actor_edges
+ 
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
