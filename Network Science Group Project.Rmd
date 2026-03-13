@@ -8,34 +8,24 @@ date: "2026-03-04"
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
-## R Markdown
-
-This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
-
-When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+## Data Wrangling
 
 ```{r}
 library(readr)
 library(tidyverse)
 library(dplyr)
+library(tidyr)
+```
+
+
+```{r}
+##Uploading data
 vertex_actor <- read_csv("~/Documents/Network Science Pages/movienetwork/vertex-actor.csv")
 head(vertex_actor)
-
-
-vertex_crew <- read_csv("~/Documents/Network Science Pages/movienetwork/vertex-crew.csv")
-head(vertex_crew)
-
 
 edge_cast <- read_csv("~/Documents/Network Science Pages/movienetwork/edge-cast.csv")
 head(edge_cast)
 
-
-
-
-
-
-edge_credit <- read_csv("~/Documents/Network Science Pages/movienetwork/edge-credit.csv")
-head(edge_credit)
 ```
 
 
@@ -47,8 +37,7 @@ vertex_movies <- read_csv("~/Documents/Network Science Pages/movienetwork/vertex
 
 
 ```{r}
-library(dplyr)
-library(tidyr)
+##Exploratory Data Analysis
 
 genre_table <- vertex_movies %>%
   filter(!is.na(Genre)) %>%                  # remove NA
@@ -59,12 +48,11 @@ genre_table <- vertex_movies %>%
 genre_table
 
 ```
-Do a movie on Romance ... 
-## Including Plots
+We will choose Romance movies, and see how it has changed over the year. 
 
-You can also embed plots, for example:
 
 ```{r}
+#Cleaning edges and vertex dataset for consistency
 edge_cast2<- edge_cast %>% 
   mutate("ID" = Target, 
          "Movie" = Source) %>%
@@ -76,22 +64,24 @@ vertex_actor2 <- vertex_actor %>%
   mutate("ID" = Id, 
          "Name" = Label) %>% 
   select(-Id)
+
+
 ```
 
 
 ```{r}
-##Combining actors and their movies 
-Combined_dataset <- left_join(vertex_actor2, edge_cast2, by = "ID") %>% 
-  select(ID, Name, Gender, Movie, Role, Year)
+##Combining actors and the movies they acted in
 
-Combined_Dataset2 <- Combined_dataset %>% 
+Combined_dataset2 <- left_join(vertex_actor2, edge_cast2, by = "ID") %>% 
+  select(ID, Name, Gender, Movie, Role, Year) %>% 
   arrange(Year) %>% 
   filter(Year > 1918)
 
-Combined_Dataset2
+Combined_dataset2
 ```
+
 ```{r}
-##Adding movies Dataset
+##Cleaning movies Dataset for just romance from 1919-2029
 
 vertex_movies <- read_csv("~/Documents/Network Science Pages/movienetwork/vertex-movies.csv")
 
@@ -106,7 +96,7 @@ clean_movies
 ```{r}
 ##Combining actor, movie and genre: 
 
-Combined_dataset3 <- left_join(clean_movies, Combined_Dataset2, by = "Movie")
+Combined_dataset3 <- left_join(clean_movies, Combined_dataset2, by = "Movie")
 
 
 Final_dataset <- Combined_dataset3 %>%
@@ -120,7 +110,7 @@ Final_dataset <- Combined_dataset3 %>%
 Final_dataset2<- Final_dataset %>%
   group_by(actor_name, Gender) %>%
   mutate(total_movies = n()) %>%
-  filter(total_movies > 10) %>%
+  filter(total_movies > 0) %>% #Changed from 10-20 movies, for interpretability??? 
   arrange(desc(total_movies)) %>%
 ungroup()
 
@@ -129,61 +119,69 @@ Final_dataset2
 
 ```
 ```{r}
-# ##Enterring the data into Gephi
-# Gephi_Dataset<- Final_dataset2 %>% 
-#   mutate("Source" = movie_Id, 
-#          "Target" = ID, 
-#          "Label" = actor_name) %>% 
-#   select(Source, Target, Label, Gender, Role, Year)
-# 
-# Gephi_Dataset
+#Enterring the data into Gephi
+Gephi_Dataset<- Final_dataset2 %>%
+  mutate("Source" = movie_Id,
+         "Target" = ID,
+         "Label" = actor_name) %>%
+  select(Source, Target, Label, Gender, Role, Year.x)
+
+Gephi_Dataset
+
+# Save your dataset as a CSV file
+write_csv(Gephi_Dataset, "~/Documents/Network Science Pages/Gephi_Dataset.csv")
 ```
-
 ```{r}
-# # Given a CSV file of the form: Source, Target, Role, Year
-# edge_raw <- readr::read_csv('/Users/abeverid/Downloads/my-edge-cast.csv')
+#Actor info
+vertex_actor3<- vertex_actor2 %>% 
+  mutate("Target" = ID)
 
-```
-
-
-```{r}
-# first_result <- inner_join(edge_raw, edge_raw, by = "Source", relationship =
-#   "many-to-many") %>%
-#   filter(Target.x != Target.y) %>%
-#   select(Source = Target.x, Target = Target.y, Movie = Source)
-# 
-# second_result <- first_result %>%
-#   group_by(Source, Target) %>%
-#   summarize(Weight = n()) %>%
-#   mutate(Type = "Undirected")
-```
+vertex_actor3
 
 
-```{r}
-# actor_edges <- Final_dataset %>%
-#   group_by(movie_Id) %>%                      # group by movie
-#   summarise(pairs = list(t(combn(actor_name, 2)))) %>%  # all actor pairs
-#   unnest_wider(pairs, names_sep = "_") %>%
-#   rename(Source = pairs_1, Target = pairs_2) %>%
-#   select(Source, Target)
-```
-
-
-
-```{r}
-# library(tidyverse)
-# 
-# actor_edges <- Final_dataset %>%
-#    group_by(movie_Id) %>%
-#    filter(n() > 1) %>%                # keep only movies with 2+ actors
-#    summarise(pairs = list(t(combn(actor_name, 2)))) %>%
-#    unnest_wider(pairs, names_sep = "_") %>%
-#    rename(Source = pairs_1, Target = pairs_2) %>%
-#    select(Source, Target) %>%
-#    distinct()
-# 
-# actor_edges
+#Left join Target table with actor names
+ actor_info <- semi_join(vertex_actor3, Gephi_Dataset, by = "Target") %>%
+   mutate("Id" = ID) %>% 
+   select(-Target, -ID)
  
+ actor_info
+ 
+ write_csv(actor_info, "~/Documents/Network Science Pages/actor_info.csv")
+  
 ```
 
-Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
+
+```{r}
+# Given a CSV file of the form: Source, Target, Role, Year
+ edge_raw <- readr::read_csv('~/Documents/Network Science Pages/Gephi_Dataset.csv')
+
+```
+
+
+```{r}
+first_result <- inner_join(edge_raw, edge_raw, by = "Source", relationship =
+  "many-to-many") %>%
+  filter(Target.x != Target.y) %>%
+  select(Source = Target.x, Target = Target.y, Movie = Source) %>% 
+  ungroup()
+
+first_result
+
+second_result <- first_result %>%
+  group_by(Source, Target) %>%
+  summarize(Weight = n()) %>%
+  mutate(Type = "Undirected") %>% 
+  ungroup()
+
+Romance_movies_edges <- second_result
+
+Romance_movies_edges
+
+write_csv(Romance_movies_edges, "~/Documents/Network Science Pages/Romance_movies.csv")
+
+#? How to add in values like Gender, and Label within Gephi dataset.
+
+```
+
+
+
